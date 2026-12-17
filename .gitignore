@@ -7,3 +7,8 @@ node_modules
 # Generated files
 .psci
 output
+
+# Salinan lokal & workspace VS Code (jangan ikut dipublikasikan)
+octa-cms-dokumen/
+octa-cms/
+Octa-Tirta.code-workspace
