@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>Admin · Octa Tirta Investment</title>
+    <base href="/admin/" />
+    <link rel="icon" href="logo-octa.png" />
+    <link rel="stylesheet" href="dashboard.css" />
+    <link rel="stylesheet" href="admin.css" />
+    <script defer src="purify.min.js"></script>
+    <script defer src="icons.js"></script>
+    <script defer src="fields.js"></script>
+    <script defer src="admin.js"></script>
+    <script defer src="editor.js"></script>
+    <script defer src="records.js"></script>
+  </head>
+  <body id="octa-admin">
+    <div id="screen">
+      <p class="loading">
+        Memuat panel…
+        <a href="http://127.0.0.1:3110/admin">Buka melalui Express</a>
+      </p>
+    </div>
+    <div id="toast" role="status" hidden></div>
+    <dialog id="confirm">
+      <h2>Hapus data?</h2>
+      <p>Data bisa dipulihkan dari Sampah.</p>
+      <form method="dialog" class="row">
+        <button value="cancel">Batal</button
+        ><button class="danger" value="yes">Hapus</button>
+      </form>
+    </dialog>
+  </body>
+</html>

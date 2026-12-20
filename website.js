@@ -1,0 +1,461 @@
+// Keep the original static pages usable when the CMS endpoint is unavailable.
+(async function () {
+  if (location.protocol === "file:") return;
+  const apiOrigin = [
+    "octatirtainvestment.com",
+    "www.octatirtainvestment.com",
+  ].includes(location.hostname)
+    ? "https://api.octatirtainvestment.com"
+    : "";
+  const $ = (s, el = document) => el.querySelector(s),
+    many = (s, el = document) => [...el.querySelectorAll(s)];
+  const routes = {
+    home: "",
+    about: "tentang-kami",
+    management: "manajemen",
+    experts: "tim-ahli",
+    services: "layanan",
+    portfolio: "portofolio",
+    blog: "blog",
+    contact: "hubungi-kami",
+  };
+  const aliases = {
+    "index.html": "home",
+    "tentang.html": "about",
+    "manajemen.html": "management",
+    "tim_ahli.html": "experts",
+    "layanan.html": "services",
+    "portofolio.html": "portfolio",
+    "blog.html": "blog",
+    "hubungi.html": "contact",
+  };
+  const staticPages = {
+    home: "/",
+    about: "/tentang.html",
+    management: "/Manajemen.html",
+    experts: "/tim_ahli.html",
+    services: "/layanan.html",
+    portfolio: "/portofolio.html",
+    blog: "/blog.html",
+    contact: "/hubungi.html",
+    custom: "/blog.html",
+  };
+  const query = new URLSearchParams(location.search);
+  const parts = location.pathname.split("/").filter(Boolean);
+  const en = parts[0] === "en";
+  if (en) parts.shift();
+  const [route = "", pathSlug] = parts;
+  const slug = apiOrigin
+    ? query.get("halaman") || query.get("slug") || undefined
+    : pathSlug;
+  const key =
+    query.has("halaman") && apiOrigin
+      ? "custom"
+      : aliases[route.toLowerCase()] ||
+        Object.keys(routes).find((k) => routes[k] === route) ||
+        "custom";
+  const lang =
+    query.get("lang") ||
+    (en ? "en" : localStorage.getItem("lang") === "en" ? "en" : "id");
+  function staticUrl(pageKey, params = {}, language = lang) {
+    const search = new URLSearchParams(params);
+    if (language === "en") search.set("lang", "en");
+    return staticPages[pageKey] + (search.size ? "?" + search : "");
+  }
+  const e = (s) =>
+    String(s ?? "").replace(
+      /[&<>"']/g,
+      (c) =>
+        ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;",
+        })[c],
+    );
+  const url = (v) => {
+    try {
+      const u = new URL(v || "#", location.origin);
+      return ["https:", "http:", "mailto:", "tel:"].includes(u.protocol)
+        ? u.href
+        : "#";
+    } catch {
+      return "#";
+    }
+  };
+  const media = (s) =>
+    s
+      ? apiOrigin +
+        "/uploads/" +
+        String(s).split("/").map(encodeURIComponent).join("/")
+      : "";
+  const image = (src, alt = "") =>
+    src ? `<img loading="lazy" src="${e(media(src))}" alt="${e(alt)}">` : "";
+  const plain = (n, v) => {
+    if (n) n.textContent = v ?? "";
+  };
+  const set = (tag, val) =>
+    many('[data-lang="' + tag + '"]').forEach((n) => plain(n, val));
+  const body = (v) =>
+    (Array.isArray(v) ? v : [v])
+      .map((p) => (p ? `<p>${e(p)}</p>` : ""))
+      .join("");
+  async function read(table) {
+    const data = [];
+    for (let page = 1; ; page++) {
+      const response = await fetch(
+        `${apiOrigin}/api/public/${table}?lang=${lang}&limit=100&page=${page}`,
+      );
+      if (!response.ok) throw Error(table);
+      const items = (await response.json()).data;
+      data.push(...items);
+      if (items.length < 100) return data;
+    }
+  }
+  const names = [
+    "settings",
+    "pages",
+    "page_sections",
+    "menu_items",
+    "services",
+    ...({
+      home: ["partners", "certificates", "people", "person_placements"],
+      management: ["people", "person_placements"],
+      experts: ["people", "person_placements"],
+      blog: ["posts"],
+      portfolio: ["portfolios", "portfolio_images"],
+    }[key] || []),
+  ];
+  const db = {};
+  for (let i = 0; i < names.length; i += 2)
+    await Promise.all(
+      names.slice(i, i + 2).map(async (n) => {
+        db[n] = await read(n);
+      }),
+    );
+  const s = Object.fromEntries(db.settings.map((r) => [r.key, r.value]));
+  const page = db.pages.find((p) =>
+    key === "custom" ? p.slug === slug : p.key === key,
+  );
+  const sections = db.page_sections.filter((x) => x.page_id === page?.id);
+  const area = many("body > section");
+  const section = (type) => sections.find((x) => x.type === type);
+  document.documentElement.lang = lang;
+  document.documentElement.dataset.cms = "ready";
+  document.title =
+    page?.meta_title ||
+    [page?.title, s.company_name].filter(Boolean).join(" • ");
+  if (s.favicon_path && $("link[rel=icon]"))
+    $("link[rel=icon]").href = media(s.favicon_path);
+  for (const [k, v] of Object.entries({
+    "nav-company": s.company_name,
+    "nav-tagline": s.header_tagline,
+    "footer-desc": s.footer_tagline,
+    "footer-address": s.address,
+    "footer-contact": s.teks_footer_kontak,
+    "footer-links": s.teks_footer_tautan_cepat,
+    "footer-services": s.teks_footer_layanan,
+  }))
+    if (v) set(k, v);
+  many("header img,footer img").forEach((img) => {
+    if (s.logo_path) img.src = media(s.logo_path);
+  });
+  const audio = $("#bg-music");
+  if (audio) {
+    if (!s.audio_enabled || !s.audio_path) {
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
+    } else if (!audio.src.endsWith(media(s.audio_path)))
+      audio.src = media(s.audio_path);
+  }
+  plain($("footer > div:last-child"), s.copyright_text);
+  const wa = "https://wa.me/" + String(s.whatsapp_number).replace(/\D/g, "");
+  for (const a of many('footer a[href*="wa.me"]')) {
+    a.href = wa;
+    plain(a, (s.teks_umum_telp || "Tel") + " " + s.phone_display);
+  }
+  for (const a of many(
+    'footer a[href*="mail.google"],footer a[href^="mailto:"]',
+  )) {
+    a.href = "mailto:" + s.email;
+    plain(a, s.email);
+  }
+  const menuUrl = (m) => {
+    const p = db.pages.find((x) => x.id === m.page_id);
+    if (p && apiOrigin) {
+      return Object.hasOwn(staticPages, p.key) && p.key !== "custom"
+        ? staticUrl(p.key)
+        : staticUrl("custom", { halaman: p.slug });
+    }
+    return p
+      ? "/" + (routes[p.key] ?? "halaman/" + encodeURIComponent(p.slug))
+      : url(m.url);
+  };
+  const menuLink = (m, cls) =>
+    `<a href="${e(menuUrl(m))}" class="${cls}${m.page_id === page?.id ? " active" : ""}">${e(m.label)}</a>`;
+  const header = db.menu_items.filter((m) => m.location === "header");
+  for (const mobile of [false, true]) {
+    const toggle = $(mobile ? "#lang-id-btn-m" : "#lang-id-btn")?.parentElement;
+    const nav = toggle?.closest("nav");
+    if (!nav) continue;
+    const content = header
+      .filter((m) => !m.parent_id)
+      .map((m) => {
+        const children = header.filter((x) => x.parent_id === m.id);
+        if (!children.length)
+          return menuLink(m, mobile ? "mobile-nav-link" : "nav-link px-3");
+        if (mobile)
+          return `<details><summary class="mobile-nav-link">${e(m.label)} ⌄</summary>${children.map((x) => menuLink(x, "mobile-nav-link pl-6")).join("")}</details>`;
+        return `<div class="group relative px-3"><button class="nav-link">${e(m.label)} ⌄</button><div class="nav-dropdown absolute top-full left-0 w-48 mt-2 py-2">${children.map((x) => menuLink(x, "block px-4 py-2 text-sm")).join("")}</div></div>`;
+      })
+      .join("");
+    nav.innerHTML = content;
+    nav.append(toggle);
+  }
+  for (const button of many("header .lang-btn")) {
+    const language = button.id.includes("-en-") ? "en" : "id";
+    button.classList.toggle("active", language === lang);
+    button.onclick = () => {
+      localStorage.setItem("lang", language);
+      if (apiOrigin) {
+        const params = slug
+          ? key === "custom"
+            ? { halaman: slug }
+            : { slug }
+          : {};
+        location.href = staticUrl(key, params, language);
+        return;
+      }
+      location.href =
+        (language === "en" ? "/en" : "") +
+        "/" +
+        parts.join("/") +
+        location.search;
+    };
+  }
+  const lists = many("footer ul");
+  if (lists[0])
+    lists[0].innerHTML = db.menu_items
+      .filter((m) => m.location === "footer")
+      .map((m) => "<li>" + menuLink(m, "footer-link inline-block") + "</li>")
+      .join("");
+  if (lists[1])
+    lists[1].innerHTML = db.services
+      .filter((r) => r.show_in_footer)
+      .map((r) => `<li>${e(r.title)}</li>`)
+      .join("");
+  function unavailable() {
+    area.forEach((n) => n.remove());
+    $("footer").insertAdjacentHTML(
+      "beforebegin",
+      `<section class="cms-copy">${e(s.teks_galat_404_judul || "404")}</section>`,
+    );
+  }
+  if (!page) return unavailable();
+  function repeat(selector, items, update) {
+    const templates = many(selector);
+    if (!templates.length) return;
+    const parent = templates[0].parentElement;
+    parent.replaceChildren(
+      ...items.map((item, i) => {
+        const card = templates[i % templates.length].cloneNode(true);
+        card.classList.add("animated");
+        update(card, item, i);
+        return card;
+      }),
+    );
+  }
+  function team(group) {
+    return db.person_placements
+      .filter((x) => x.group === group)
+      .map((x) => ({ ...db.people.find((p) => p.id === x.person_id), ...x }));
+  }
+  function fillPhoto(card, r) {
+    const img = $("img", card);
+    img.alt = r.name;
+    img.src = media(r.photo_override_path || r.photo_path);
+    img.style.objectPosition = r.photo_position === "top" ? "top" : "center";
+  }
+  function block(r) {
+    return `<section class="cms-copy"><h3>${e(r.heading)}</h3>${image(r.media_path || r.media)}${body(r.body)}
+ ${r.items ? "<ul>" + r.items.map((x) => "<li>" + e(x) + "</li>").join("") + "</ul>" : ""}${body(r.note)}
+ ${r.groups ? `<div class="cms-table"><table><tr>${[r.aspect_label, ...r.columns].map((x) => "<th>" + e(x) + "</th>").join("")}</tr>${r.groups.map((g) => `<tr><th colspan="10">${e(g.heading || g.title)}</th></tr>${g.rows.map((row) => "<tr>" + [row.label, ...row.values].map((v) => "<td>" + e(v) + "</td>").join("") + "</tr>").join("")}`).join("")}</table></div>` : ""}</section>`;
+  }
+  if (key === "home") {
+    const hero = section("hero"),
+      intro = section("rich_text"),
+      cert = section("certified_people"),
+      partners = section("partners");
+    [hero, intro, cert, partners].forEach((r, i) => {
+      area[i].hidden = !r;
+    });
+    if (hero) {
+      set("hero-subtitle", hero.eyebrow);
+      set("hero-title", hero.heading);
+      set("hero-desc", hero.body);
+      const buttons = many("#beranda a");
+      if (buttons.length && hero.data?.buttons)
+        buttons[0].parentElement.innerHTML = hero.data.buttons
+          .map(
+            (x, i) =>
+              `<a class="${buttons[i % buttons.length].className}" href="${e(url(x.url))}">${e(x.label)}</a>`,
+          )
+          .join("");
+      if (hero.data?.slides?.length) {
+        many(".hero-slide").forEach((n) => n.remove());
+        const nodes = hero.data.slides.map((x, i) => {
+          const el = document.createElement("div");
+          el.className = "hero-slide" + (!i ? " active" : "");
+          if (x.type === "video") {
+            el.classList.add("video-slide");
+            el.innerHTML = `<video muted autoplay loop playsinline src="${e(media(x.media))}"></video><div class="video-overlay"></div>`;
+          } else el.style.backgroundImage = 'url("' + media(x.media) + '")';
+          return el;
+        });
+        $(".hero-slider").prepend(...nodes);
+        if (typeof slides !== "undefined") slides = nodes;
+      }
+    }
+    if (intro) {
+      set("porto-label", intro.eyebrow);
+      set("porto-title", intro.heading);
+      $("[data-lang=porto-p1]").parentElement.innerHTML = body(intro.body);
+    }
+    if (partners) {
+      set("mitra-title", partners.heading);
+      set("mitra-label", partners.eyebrow);
+      set("mitra-desc", partners.body);
+      $(".mitra-container").innerHTML = db.partners
+        .map(
+          (r) =>
+            `<div class="mitra-item animated">${r.website_url ? `<a href="${e(url(r.website_url))}">${image(r.logo_path, r.name)}</a>` : image(r.logo_path, r.name)}</div>`,
+        )
+        .join("");
+    }
+    if (cert) {
+      set("cert-title", cert.heading);
+      set("cert-label", cert.eyebrow);
+      const cards = team("certified");
+      for (const r of db.certificates) {
+        const existing = cards.find((c) => c.category === r.category);
+        if (existing) existing.other = r.image_path;
+        else
+          cards.push({
+            ...r,
+            name: r.category,
+            position_title: r.title,
+            photo_path: r.image_path,
+          });
+      }
+      repeat(".card-premium", cards, (card, r) => {
+        fillPhoto(card, r);
+        plain($("h4", card), r.name);
+        plain($("p", card), r.position_title);
+        card.removeAttribute("onclick");
+        card.onclick = () =>
+          openModal($("img", card).src, r.other ? media(r.other) : null);
+      });
+    }
+  } else {
+    const first = sections[0];
+    if (!first && key !== "custom") {
+      area.forEach((n) => (n.hidden = true));
+      return;
+    }
+    plain($("h1", area[0]), first?.heading || page.title);
+    plain($("p", area[0]), first?.eyebrow || first?.body);
+    if (key === "services") {
+      repeat(".service-card", db.services, (card, r) => {
+        plain($("h3", card), r.title);
+        plain($("p", card), r.summary);
+        card.insertAdjacentHTML(
+          "beforeend",
+          image(r.image_path, r.title) +
+            body(r.body) +
+            (Array.isArray(r.features) ? body(r.features) : ""),
+        );
+      });
+    } else if (key === "management" || key === "experts") {
+      repeat(
+        ".team-card",
+        team(key === "management" ? "management" : "expert"),
+        (card, r) => {
+          fillPhoto(card, r);
+          plain($("h3", card), r.name);
+          const [first, ...rest] = (r.position_title || "").split(", ");
+          plain($("p", card), first);
+          plain(
+            $("span", card),
+            key === "management" ? rest.join(", ") : r.education,
+          );
+          if (!$("span", card)?.textContent) $("span", card)?.remove();
+          if (r.bio) card.insertAdjacentHTML("beforeend", body(r.bio));
+        },
+      );
+    } else if (key === "about") {
+      set("about-desc", [first.body].flat().join(" "));
+      repeat(".content-card", sections.slice(1), (card, r) => {
+        plain($("h3", card), r.heading);
+        plain($("p", card), [r.body].flat().join(" "));
+        if (r.media_path)
+          card.insertAdjacentHTML("beforeend", image(r.media_path));
+      });
+    } else if (key === "contact") {
+      repeat(".contact-card", first.data?.cards || [], (card, r) => {
+        card.href = url(
+          { whatsapp: wa, email: "mailto:" + s.email, youtube: s.youtube_url }[
+            r.icon
+          ] || r.url,
+        );
+        plain($("h3", card), r.title);
+        plain(
+          $("p", card),
+          r.icon === "email"
+            ? s.email
+            : r.icon === "whatsapp"
+              ? s.phone_display
+              : r.text,
+        );
+        plain($("span", card), r.button);
+      });
+    } else if (key === "blog") {
+      const posts = db.posts.filter((r) => !slug || r.slug === slug);
+      if (slug && !posts.length) return unavailable();
+      area[1].innerHTML =
+        posts
+          .map(
+            (r) =>
+              `<article class="blog-card cms-copy">${image(r.cover_path, r.title)}<h2><a href="${e(apiOrigin ? staticUrl("blog", { slug: r.slug }) : "/blog/" + encodeURIComponent(r.slug))}">${e(r.title)}</a></h2>${body(r.excerpt)}<div>${r.content}</div></article>`,
+          )
+          .join("") || e(s.teks_blog_kosong_judul);
+      const founders = section("founder_cards")?.data?.items || [];
+      area[2].innerHTML = slug
+        ? ""
+        : founders
+            .map(
+              (f) =>
+                `<article class="founder-card cms-copy">${image(f.media, f.name)}<h3>${e(f.name)}</h3>${body(f.position)}${body(f.paragraphs)}</article>`,
+            )
+            .join("");
+    } else if (key === "portfolio") {
+      const projects = db.portfolios.filter((r) => !slug || r.slug === slug);
+      if (slug && !projects.length) return unavailable();
+      area[1].innerHTML =
+        projects
+          .map(
+            (r) =>
+              `<article class="porto-card cms-copy">${image(r.cover_path, r.title)}<small>${e(r.category)}</small><h2>${e(r.title)}</h2>${body(r.summary)}${(r.blocks || []).map(block).join("")}${db.portfolio_images
+                .filter((x) => x.portfolio_id === r.id)
+                .map((x) => image(x.image_path, x.caption))
+                .join("")}</article>`,
+          )
+          .join("") || e(s.teks_portofolio_kosong);
+    } else if (key === "custom") {
+      plain($("h1", area[0]), page.title);
+      area[1].innerHTML = sections.map(block).join("");
+      area[2].remove();
+    }
+  }
+})().catch((error) => console.warn("CMS tidak tersedia", error.message));
