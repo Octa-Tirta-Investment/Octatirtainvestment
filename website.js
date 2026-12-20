@@ -201,7 +201,33 @@
   const menuLink = (m, cls) =>
     `<a href="${e(menuUrl(m))}" class="${cls}${m.page_id === page?.id ? " active" : ""}">${e(m.label)}</a>`;
   const header = db.menu_items.filter((m) => m.location === "header");
-  for (const mobile of [false, true]) {
+  if (key === "home") {
+    const navigation = {
+      home: "nav-home",
+      about: "nav-about",
+      management: "nav-mana",
+      experts: "nav-team",
+      portfolio: "nav-porto",
+      services: "nav-service",
+      blog: "nav-blog",
+      contact: "nav-contact",
+    };
+    for (const item of db.menu_items) {
+      const pageKey = db.pages.find((p) => p.id === item.page_id)?.key;
+      if (!Object.hasOwn(navigation, pageKey)) continue;
+      for (const anchor of many(
+        item.location + ' a[data-lang="' + navigation[pageKey] + '"]',
+      )) {
+        const textNode = [...anchor.childNodes].find(
+          (node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim(),
+        );
+        if (textNode) textNode.textContent = " " + item.label;
+        if (anchor.getAttribute("href") !== "#portofolio")
+          anchor.href = menuUrl(item);
+      }
+    }
+  }
+  for (const mobile of key === "home" ? [] : [false, true]) {
     const toggle = $(mobile ? "#lang-id-btn-m" : "#lang-id-btn")?.parentElement;
     const nav = toggle?.closest("nav");
     if (!nav) continue;
@@ -241,12 +267,12 @@
     };
   }
   const lists = many("footer ul");
-  if (lists[0])
+  if (lists[0] && key !== "home")
     lists[0].innerHTML = db.menu_items
       .filter((m) => m.location === "footer")
       .map((m) => "<li>" + menuLink(m, "footer-link inline-block") + "</li>")
       .join("");
-  if (lists[1])
+  if (lists[1] && key !== "home")
     lists[1].innerHTML = db.services
       .filter((r) => r.show_in_footer)
       .map((r) => `<li>${e(r.title)}</li>`)
@@ -300,68 +326,112 @@
       set("hero-subtitle", hero.eyebrow);
       set("hero-title", hero.heading);
       set("hero-desc", hero.body);
-      const buttons = many("#beranda a");
-      if (buttons.length && hero.data?.buttons)
-        buttons[0].parentElement.innerHTML = hero.data.buttons
-          .map(
-            (x, i) =>
-              `<a class="${buttons[i % buttons.length].className}" href="${e(url(x.url))}">${e(x.label)}</a>`,
-          )
-          .join("");
-      if (hero.data?.slides?.length) {
-        many(".hero-slide").forEach((n) => n.remove());
-        const nodes = hero.data.slides.map((x, i) => {
-          const el = document.createElement("div");
-          el.className = "hero-slide" + (!i ? " active" : "");
-          if (x.type === "video") {
-            el.classList.add("video-slide");
-            el.innerHTML = `<video muted autoplay loop playsinline src="${e(media(x.media))}"></video><div class="video-overlay"></div>`;
-          } else el.style.backgroundImage = 'url("' + media(x.media) + '")';
-          return el;
-        });
-        $(".hero-slider").prepend(...nodes);
-        if (typeof slides !== "undefined") slides = nodes;
-      }
+      many("#beranda a").forEach((button, i) => {
+        const item = hero.data?.buttons?.[i];
+        if (!item) return;
+        button.textContent = item.label;
+        button.href = url(item.url);
+      });
+      many(".hero-slide").forEach((slide, i) => {
+        const item = hero.data?.slides?.[i];
+        if (!item?.media) return;
+        const video = $("video", slide);
+        if (item.type === "video" && video) {
+          const sourceElement = $("source", video);
+          if (sourceElement) sourceElement.src = media(item.media);
+          else video.src = media(item.media);
+          video.load();
+        } else if (item.type !== "video" && !video) {
+          slide.style.backgroundImage = 'url("' + media(item.media) + '")';
+        }
+      });
     }
     if (intro) {
       set("porto-label", intro.eyebrow);
       set("porto-title", intro.heading);
-      $("[data-lang=porto-p1]").parentElement.innerHTML = body(intro.body);
+      const paragraphs = Array.isArray(intro.body) ? intro.body : [intro.body];
+      paragraphs.forEach((text, i) => {
+        const field = "porto-p" + (i + 1);
+        if ($('[data-lang="' + field + '"]')) set(field, text);
+        else {
+          const paragraph = document.createElement("p");
+          paragraph.textContent = text;
+          $('[data-lang="porto-p1"]').parentElement.append(paragraph);
+        }
+      });
+      many('[data-lang^="porto-p"]').forEach((p, i) => {
+        p.hidden = i >= paragraphs.length;
+      });
     }
     if (partners) {
       set("mitra-title", partners.heading);
       set("mitra-label", partners.eyebrow);
       set("mitra-desc", partners.body);
-      $(".mitra-container").innerHTML = db.partners
-        .map(
-          (r) =>
-            `<div class="mitra-item animated">${r.website_url ? `<a href="${e(url(r.website_url))}">${image(r.logo_path, r.name)}</a>` : image(r.logo_path, r.name)}</div>`,
-        )
-        .join("");
+      const container = $(".mitra-container");
+      const templates = many(".mitra-item", container);
+      const originalBais = templates.find((card) =>
+        $("img", card)?.alt.includes("BAIS"),
+      );
+      const cards = db.partners.map((partner, index) => {
+        const isBais = /\bBAIS\b/i.test(partner.name);
+        const template =
+          isBais && originalBais
+            ? originalBais
+            : templates.find((card, i) => i === index && !$("span", card)) ||
+              templates[1];
+        const card = template.cloneNode(true);
+        const logo = $("img", card);
+        logo.src = media(partner.logo_path);
+        logo.alt = partner.name;
+        if (partner.website_url) {
+          const anchor = document.createElement("a");
+          anchor.href = url(partner.website_url);
+          logo.replaceWith(anchor);
+          anchor.append(logo);
+        }
+        if (typeof observer !== "undefined") observer.observe(card);
+        else card.classList.add("animated");
+        return card;
+      });
+      container.replaceChildren(...cards);
     }
     if (cert) {
       set("cert-title", cert.heading);
       set("cert-label", cert.eyebrow);
-      const cards = team("certified");
-      for (const r of db.certificates) {
-        const existing = cards.find((c) => c.category === r.category);
-        if (existing) existing.other = r.image_path;
-        else
-          cards.push({
-            ...r,
-            name: r.category,
-            position_title: r.title,
-            photo_path: r.image_path,
+      const people = team("certified");
+      let personIndex = 0;
+      for (const card of many(".card-premium")) {
+        const images = many("img", card);
+        const title = $("h4", card);
+        const subtitle = $("p", card);
+        const category = subtitle.textContent.trim();
+        if (!$(".card-img-double", card)) {
+          const person = people[personIndex++];
+          card.hidden = !person;
+          if (!person) continue;
+          fillPhoto(card, person);
+          plain(title, person.name);
+          plain(subtitle, person.position_title?.toUpperCase());
+        } else {
+          const certificates = db.certificates.filter(
+            (item) => item.category === category,
+          );
+          card.hidden = !certificates.length;
+          if (!certificates.length) continue;
+          plain(title, certificates[0].title);
+          images.forEach((image, index) => {
+            image.hidden = !certificates[index];
+            if (certificates[index])
+              image.src = media(certificates[index].image_path);
           });
-      }
-      repeat(".card-premium", cards, (card, r) => {
-        fillPhoto(card, r);
-        plain($("h4", card), r.name);
-        plain($("p", card), r.position_title);
+        }
         card.removeAttribute("onclick");
         card.onclick = () =>
-          openModal($("img", card).src, r.other ? media(r.other) : null);
-      });
+          openModal(
+            images[0].src,
+            images[1] && !images[1].hidden ? images[1].src : null,
+          );
+      }
     }
   } else {
     const first = sections[0];

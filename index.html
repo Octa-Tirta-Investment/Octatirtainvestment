@@ -2,8 +2,6 @@
 <html lang="id">
 
 <head>
-  <base href="/">
-  <script>if (location.protocol === 'file:') document.querySelector('base').remove();</script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PT. Octa Tirta Investment | Water Engineering & Environmental Solution</title>
@@ -12,7 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
   <!-- TAILWIND -->
-  <link rel="stylesheet" href="tailwind.css">
+  <script src="https://cdn.tailwindcss.com"></script>
 
   <style>
     * {
@@ -416,7 +414,6 @@
       transform: translateX(5px);
     }
   </style>
-  <link rel="stylesheet" href="website.css">
   <script defer src="website.js"></script>
 </head>
 
@@ -1007,7 +1004,7 @@
 
   <script>
     // ============== HERO SLIDER ==============
-    let slides = document.querySelectorAll('.hero-slide');
+    const slides = document.querySelectorAll('.hero-slide');
     let currentSlide = 0;
 
     function showSlide(i) {
