@@ -90,14 +90,22 @@ async function api(path, method = "GET", body) {
       }
     }
   }
-  const res = await fetch(apiOrigin + "/api/" + path, {
-    method,
-    headers: {
-      ...(token ? { Authorization: "Bearer " + token } : {}),
-      ...(!file && body ? { "Content-Type": "application/json" } : {}),
-    },
-    body: file ? body : JSON.stringify(body),
-  });
+  const request = () =>
+    fetch(apiOrigin + "/api/" + path, {
+      method,
+      headers: {
+        ...(token ? { Authorization: "Bearer " + token } : {}),
+        ...(!file && body ? { "Content-Type": "application/json" } : {}),
+      },
+      body: file ? body : JSON.stringify(body),
+    });
+  let res = await request();
+  for (const delay of [700, 1500]) {
+    if (method !== "GET" || res.status !== 503) break;
+    await res.body?.cancel();
+    await new Promise((resolve) => setTimeout(resolve, delay));
+    res = await request();
+  }
   if (res.status === 204) return;
   const result = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -201,8 +209,7 @@ const wib = () =>
   new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 19).replace("T", " ");
 async function readSummary(names) {
   const data = [];
-  for (let i = 0; i < names.length; i += 2)
-    data.push(...(await Promise.all(names.slice(i, i + 2).map((t) => all(t)))));
+  for (const name of names) data.push(await all(name));
   return data;
 }
 async function dashboard(root) {

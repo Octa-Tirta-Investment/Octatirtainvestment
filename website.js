@@ -104,9 +104,14 @@
   async function read(table) {
     const data = [];
     for (let page = 1; ; page++) {
-      const response = await fetch(
-        `${apiOrigin}/api/public/${table}?lang=${lang}&limit=100&page=${page}`,
-      );
+      const endpoint = `${apiOrigin}/api/public/${table}?lang=${lang}&limit=100&page=${page}`;
+      let response = await fetch(endpoint);
+      for (const delay of [700, 1500]) {
+        if (response.status !== 503) break;
+        await response.body?.cancel();
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        response = await fetch(endpoint);
+      }
       if (!response.ok) throw Error(table);
       const items = (await response.json()).data;
       data.push(...items);
