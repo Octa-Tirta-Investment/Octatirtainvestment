@@ -373,16 +373,9 @@
       set("mitra-desc", partners.body);
       const container = $(".mitra-container");
       const templates = many(".mitra-item", container);
-      const originalBais = templates.find((card) =>
-        $("img", card)?.alt.includes("BAIS"),
-      );
-      const cards = db.partners.map((partner, index) => {
-        const isBais = /\bBAIS\b/i.test(partner.name);
-        const template =
-          isBais && originalBais
-            ? originalBais
-            : templates.find((card, i) => i === index && !$("span", card)) ||
-              templates[1];
+      // Templat polos (tanpa teks keterangan); keterangan diisi dari data CMS.
+      const template = templates.find((card) => !$("span", card)) || templates[0];
+      const cards = db.partners.map((partner) => {
         const card = template.cloneNode(true);
         const logo = $("img", card);
         logo.src = media(partner.logo_path);
@@ -392,6 +385,17 @@
           anchor.href = url(partner.website_url);
           logo.replaceWith(anchor);
           anchor.append(logo);
+        }
+        const caption = String(partner.caption ?? "").trim();
+        if (caption) {
+          const label = document.createElement("span");
+          label.className =
+            "ml-2 text-[10px] leading-[1.35] text-gray-700";
+          label.innerHTML = e(caption).replace(/\r?\n/g, "<br>");
+          (card.querySelector("a") || logo).insertAdjacentElement(
+            "afterend",
+            label,
+          );
         }
         if (typeof observer !== "undefined") observer.observe(card);
         else card.classList.add("animated");
