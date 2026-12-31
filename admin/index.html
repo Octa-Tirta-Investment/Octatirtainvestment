@@ -4,33 +4,55 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex,nofollow" />
-    <title>Admin · Octa Tirta Investment</title>
-    <base href="/admin/" />
-    <link rel="icon" href="logo-octa.png" />
-    <link rel="stylesheet" href="dashboard.css" />
-    <link rel="stylesheet" href="admin.css" />
-    <script defer src="purify.min.js"></script>
-    <script defer src="icons.js"></script>
-    <script defer src="fields.js"></script>
-    <script defer src="admin.js"></script>
-    <script defer src="editor.js"></script>
-    <script defer src="records.js"></script>
+    <meta name="refresh" content="0; url=https://octa-cms-production-fe2ac0ac.up.railway.app/admin" />
+    <title>Panel Admin · Octa Tirta Investment</title>
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background: #0f2419;
+        color: #eef5ef;
+        font-family: Poppins, system-ui, sans-serif;
+        text-align: center;
+      }
+      section {
+        max-width: 26rem;
+      }
+      h1 {
+        font-size: 1.15rem;
+        margin: 0 0 0.6rem;
+      }
+      p {
+        margin: 0 0 1rem;
+        font-size: 0.9rem;
+        line-height: 1.6;
+        color: #c9dccd;
+      }
+      a {
+        display: inline-block;
+        padding: 0.75rem 1.25rem;
+        border-radius: 999px;
+        background: #ffd447;
+        color: #12331f;
+        font-weight: 600;
+        text-decoration: none;
+      }
+    </style>
   </head>
-  <body id="octa-admin">
-    <div id="screen">
-      <p class="loading">
-        Memuat panel…
-        <a href="http://127.0.0.1:3110/admin">Buka melalui Express</a>
+  <body>
+    <section>
+      <h1>Panel admin pindah ke CMS Octa Tirta</h1>
+      <p>
+        Semua data website (mitra, manajemen, tim ahli, artikel, dan teks) sekarang diubah di satu
+        panel admin. Anda akan diarahkan otomatis…
       </p>
-    </div>
-    <div id="toast" role="status" hidden></div>
-    <dialog id="confirm">
-      <h2>Hapus data?</h2>
-      <p>Data bisa dipulihkan dari Sampah.</p>
-      <form method="dialog" class="row">
-        <button value="cancel">Batal</button
-        ><button class="danger" value="yes">Hapus</button>
-      </form>
-    </dialog>
+      <a href="https://octa-cms-production-fe2ac0ac.up.railway.app/admin">Buka Panel Admin</a>
+    </section>
+    <script>
+      location.replace("https://octa-cms-production-fe2ac0ac.up.railway.app/admin");
+    </script>
   </body>
 </html>

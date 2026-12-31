@@ -1,11 +1,15 @@
 // Keep the original static pages usable when the CMS endpoint is unavailable.
 (async function () {
   if (location.protocol === "file:") return;
+  // Semua isi website datang dari CMS Octa Tirta (Laravel). Perubahan di panel
+  // admin CMS langsung tampil di halaman ini setelah dimuat ulang.
   const apiOrigin = [
     "octatirtainvestment.com",
     "www.octatirtainvestment.com",
+    "127.0.0.1",
+    "localhost",
   ].includes(location.hostname)
-    ? "https://api.octatirtainvestment.com"
+    ? "https://octa-cms-production-fe2ac0ac.up.railway.app"
     : "";
   const $ = (s, el = document) => el.querySelector(s),
     many = (s, el = document) => [...el.querySelectorAll(s)];
