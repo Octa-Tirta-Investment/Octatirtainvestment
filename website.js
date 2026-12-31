@@ -487,7 +487,6 @@
       if (grid && orangTpl && sertifTpl) {
         const siap = (card) => {
           card.hidden = false;
-          card.removeAttribute("onclick");
           if (typeof observer !== "undefined") observer.observe(card);
           else card.classList.add("animated");
           return card;
@@ -498,22 +497,45 @@
           fillPhoto(card, person);
           plain($("h4", card), person.name);
           plain($("p", card), person.position_title?.toUpperCase());
+          card.removeAttribute("onclick");
           card.onclick = () => openModal($("img", card).src, null);
           return siap(card);
         });
-        // Satu kartu untuk tiap sertifikat di admin (semua kategori ikut tampil).
-        const kartuSertifikat = db.certificates.map((item) => {
+        // Pilihan tampilan di admin (blok "Orang bersertifikat & sertifikat"):
+        // "gabung" = 2 sertifikat sekategori per kartu (seperti semula), "satu" = 1 kartu 1 sertifikat.
+        const gabung = (cert.data?.cert_layout || "gabung") !== "satu";
+        const bundel = [];
+        if (gabung) {
+          const kelompok = [];
+          for (const item of db.certificates) {
+            const kunci = String(item.category || "");
+            let grup = kelompok.find((k) => k.kunci === kunci);
+            if (!grup) kelompok.push((grup = { kunci, items: [] }));
+            grup.items.push(item);
+          }
+          for (const grup of kelompok)
+            for (let i = 0; i < grup.items.length; i += 2)
+              bundel.push(grup.items.slice(i, i + 2));
+        } else {
+          for (const item of db.certificates) bundel.push([item]);
+        }
+        const kartuSertifikat = bundel.map((items) => {
           const card = sertifTpl.cloneNode(true);
           const kotak = $(".card-img-double", card);
-          const foto = many("img", kotak);
-          foto.slice(1).forEach((n) => n.remove());
-          const image = foto[0];
-          image.src = media(item.image_path);
-          image.alt = item.title || item.category || "Sertifikat";
-          image.hidden = false;
-          plain($("h4", card), item.title || "SERTIFIKAT");
-          plain($("p", card), (item.category || "").toUpperCase());
-          card.onclick = () => openModal(image.src, null);
+          const contoh = many("img", kotak)[0];
+          const foto = items.map((item) => {
+            const img = contoh.cloneNode(true);
+            img.src = media(item.image_path);
+            img.alt = item.title || item.category || "Sertifikat";
+            img.hidden = false;
+            return img;
+          });
+          kotak.replaceChildren(...foto);
+          plain($("h4", card), items[0].title || "SERTIFIKAT");
+          plain($("p", card), (items[0].category || "").toUpperCase());
+          card.removeAttribute("onclick");
+          card.onclick = () =>
+            openModal(foto[0].src, foto[1] ? foto[1].src : null);
           return siap(card);
         });
         grid.replaceChildren(...kartuOrang, ...kartuSertifikat);
